@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Water-matter</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #eef5fa;
+      --card: #ffffff;
+      --text: #0f172a;
+      --hint: #64748b;
+      --accent: #0284c7;
+      --accent-soft: rgba(2, 132, 199, 0.12);
+      --done: #10b981;
+      --done-soft: rgba(16, 185, 129, 0.15);
+      --border: rgba(148, 163, 184, 0.24);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px 16px 36px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      overflow-x: hidden;
+    }
+
+    /* Анимации */
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(14px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes floatDrop {
+      0%, 100% {
+        transform: translateY(0) scale(1);
+      }
+      50% {
+        transform: translateY(-7px) scale(1.04);
+      }
+    }
+
+    @keyframes pulseRing {
+      0% {
+        transform: scale(0.95);
+        opacity: 0.7;
+      }
+      70% {
+        transform: scale(1.22);
+        opacity: 0;
+      }
+      100% {
+        transform: scale(1.22);
+        opacity: 0;
+      }
+    }
+
+    @keyframes popBump {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.08); }
+      100% { transform: scale(1); }
+    }
+
+    .bump {
+      animation: popBump 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Интро-экран (онбординг) */
+    .intro-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 999;
+      background-color: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    .intro-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.97);
+    }
+
+    .intro-card {
+      width: 100%;
+      max-width: 440px;
+      background-color: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 26px;
+      padding: 26px 22px;
+      text-align: center;
+      animation: fadeUp 0.45s ease both;
+    }
+
+    .drop-stage {
+      position: relative;
+      width: 78px;
+      height: 78px;
+      margin: 0 auto 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .drop-ring {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background-color: var(--accent-soft);
+      animation: pulseRing 2.2s infinite;
+    }
+
+    .drop-icon {
+      position: relative;
+      width: 64px;
+      height: 64px;
+      border-radius: 22px;
+      background-color: var(--accent);
+      color: #ffffff;
+      font-size: 30px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: floatDrop 2.6s ease-in-out infinite;
+    }
+
+    .intro-title {
+      margin: 0 0 8px;
+      font-size: 24px;
+      font-weight: 800;
+    }
+
+    .intro-sub {
+      margin: 0 0 18px;
+      font-size: 14px;
+      line-height: 1.45;
+      color: var(--hint);
+    }
+
+    .intro-preview {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 18px;
+      text-align: left;
+    }
+
+    .preview-box {
+      background-color: var(--bg);
+      border-radius: 14px;
+      padding: 12px;
+    }
+
+    .preview-label {
+      font-size: 11.5px;
+      color: var(--hint);
+    }
+
+    .preview-val {
+      font-size: 17px;
+      font-weight: 800;
+      margin-top: 3px;
+    }
+
+    .intro-input-wrap {
+      margin-bottom: 14px;
+      text-align: left;
+    }
+
+    .intro-input-wrap label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--hint);
+      margin-bottom: 6px;
+    }
+
+    .btn-start {
+      width: 100%;
+      padding: 15px;
+      border-radius: 15px;
+      background-color: var(--accent);
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 800;
+    }
+
+    /* Основной интерфейс */
+    .app {
+      max-width: 500px;
+      margin: 0 auto;
+    }
+
+    .anim-card {
+      animation: fadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .delay-1 { animation-delay: 0.05s; }
+    .delay-2 { animation-delay: 0.12s; }
+    .delay-3 { animation-delay: 0.19s; }
+    .delay-4 { animation-delay: 0.26s; }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background-color: var(--accent-soft);
+      color: var(--accent);
+      font-size: 11.5px;
+      font-weight: 800;
+      margin-bottom: 5px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 800;
+    }
+
+    .btn-intro-replay {
+      background-color: var(--card);
+      border: 1px solid var(--border);
+      color: var(--hint);
+      padding: 8px 11px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .card {
+      background-color: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+
+    .row-between {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .sub {
+      margin: 0;
+      font-size: 13px;
+      color: var(--hint);
+    }
+
+    .badge {
+      background-color: var(--accent);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 5px 11px;
+      border-radius: 999px;
+      white-space: nowrap;
+      transition: background-color 0.3s ease;
+    }
+
+    .badge.done {
+      background-color: var(--done);
+    }
+
+    .progress-value {
+      font-size: 32px;
+      font-weight: 800;
+      margin: 10px 0;
+      display: inline-block;
+    }
+
+    .progress-value .goal {
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--hint);
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 13px;
+      border-radius: 999px;
+      background-color: rgba(148, 163, 184, 0.22);
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background-color: var(--accent);
+      transition: width 0.42s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.3s ease;
+    }
+
+    .bar-fill.done {
+      background-color: var(--done);
+    }
+
+    .norms-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .norm-item {
+      background-color: var(--bg);
+      border-radius: 14px;
+      padding: 12px;
+    }
+
+    .norm-num {
+      font-size: 18px;
+      font-weight: 800;
+      margin-top: 4px;
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 800;
+      margin: 0 0 10px;
+    }
+
+    .btn-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    button {
+      border: none;
+      border-radius: 13px;
+      font-family: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.14s ease, opacity 0.14s ease;
+    }
+
+    button:active {
+      transform: scale(0.95);
+    }
+
+    .btn-water {
+      background-color: var(--accent);
+      color: #ffffff;
+      padding: 13px 6px;
+      font-size: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .btn-water small {
+      font-size: 11px;
+      font-weight: 500;
+      opacity: 0.9;
+    }
+
+    .btn-reset {
+      width: 100%;
+      padding: 11px;
+      background-color: transparent;
+      color: var(--hint);
+      border: 1px solid var(--border);
+      font-size: 13px;
+    }
+
+    /* Месячный календарь от даты старта (30 дней) */
+    .month-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 12px;
+      color: var(--hint);
+    }
+
+    .month-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+
+    .m-cell {
+      background-color: var(--bg);
+      border: 1.5px solid transparent;
+      border-radius: 13px;
+      padding: 7px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      color: var(--text);
+      transition: transform 0.16s ease, border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .m-cell.selected {
+      background-color: var(--accent-soft);
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+
+    .m-cell.future {
+      opacity: 0.45;
+    }
+
+    .m-cell.completed {
+      background-color: var(--done-soft);
+    }
+
+    .m-cell.completed.selected {
+      border-color: var(--done);
+    }
+
+    .m-day-tag {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--hint);
+    }
+
+    .m-date {
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .m-bar {
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background-color: rgba(148, 163, 184, 0.25);
+      overflow: hidden;
+    }
+
+    .m-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background-color: var(--accent);
+      transition: width 0.3s ease;
+    }
+
+    .m-fill.done {
+      background-color: var(--done);
+    }
+
+    .m-val {
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    .day-summary {
+      margin-top: 10px;
+      padding: 11px 12px;
+      border-radius: 13px;
+      background-color: var(--bg);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+    }
+
+    .weight-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    input[type="number"] {
+      width: 100%;
+      flex: 1;
+      min-width: 0;
+      padding: 12px 13px;
+      border-radius: 13px;
+      border: 1px solid var(--border);
+      font-size: 16px;
+      font-weight: 700;
+      background-color: var(--bg);
+      color: var(--text);
+      outline: none;
+    }
+
+    .btn-save {
+      background-color: var(--accent);
+      color: #ffffff;
+      padding: 0 16px;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <!-- Интро-экран при первом запуске -->
+  <div class="intro-overlay" id="introOverlay">
+    <div class="intro-card">
+      <div class="drop-stage">
+        <div class="drop-ring"></div>
+        <div class="drop-icon">💧</div>
+      </div>
+      <h2 class="intro-title" id="introHeading">Добро пожаловать!</h2>
+      <p class="intro-sub">
+        Рассчитаем вашу дневную норму жидкости (вес × 30 мл) и чистой воды (48%), а также откроем 30-дневный трекер с сегодняшнего дня.
+      </p>
+
+      <div class="intro-input-wrap">
+        <label for="introWeightInput">Укажите ваш вес (кг)</label>
+        <input type="number" id="introWeightInput" min="20" max="300" step="0.5" value="70" placeholder="70" />
+      </div>
+
+      <div class="intro-preview">
+        <div class="preview-box">
+          <div class="preview-label">Вся жидкость</div>
+          <div class="preview-val"><span id="introTotalPreview">2100</span> мл</div>
+        </div>
+        <div class="preview-box">
+          <div class="preview-label">Чистая вода (48%)</div>
+          <div class="preview-val"><span id="introPurePreview">1008</span> мл</div>
+        </div>
+      </div>
+
+      <button type="button" class="btn-start" id="btnStartApp">Начать отсчет месяца</button>
+    </div>
+  </div>
+
+  <!-- Основной экран -->
+  <div class="app">
+    <div class="header anim-card">
+      <div>
+        <div class="pill">WATER-MATTER</div>
+        <h1 id="greeting">Трекер воды</h1>
+      </div>
+      <button type="button" class="btn-intro-replay" id="btnOpenIntro">Интро</button>
+    </div>
+
+    <div class="card anim-card delay-1">
+      <div class="row-between">
+        <p class="sub" id="statusText">Норма чистой воды на день</p>
+        <div class="badge" id="percentBadge">0%</div>
+      </div>
+
+      <div class="progress-value" id="progressCounter">
+        <span id="todayTotal">0</span> <span class="goal">/ <span id="pureGoalValue">0</span> мл</span>
+      </div>
+
+      <div class="bar-track">
+        <div class="bar-fill" id="progressBar"></div>
+      </div>
+
+      <div class="norms-grid">
+        <div class="norm-item">
+          <div class="sub">Вся жидкость (вес × 30 мл)</div>
+          <div class="norm-num"><span id="totalFluidValue">0</span> мл</div>
+        </div>
+        <div class="norm-item">
+          <div class="sub">Чистая вода (48%)</div>
+          <div class="norm-num"><span id="pureWaterValue">0</span> мл</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card anim-card delay-2">
+      <div class="row-between" style="margin-bottom: 10px;">
+        <div class="card-title" style="margin: 0;">Добавить воду сегодня</div>
+        <span class="sub" id="todayShortDate"></span>
+      </div>
+      <div class="btn-grid">
+        <button type="button" class="btn-water" id="btn150">+150 мл<small>стакан</small></button>
+        <button type="button" class="btn-water" id="btn250">+250 мл<small>кружка</small></button>
+        <button type="button" class="btn-water" id="btn500">+500 мл<small>бутылка</small></button>
+      </div>
+      <button type="button" class="btn-reset" id="btnReset">Сбросить прогресс за сегодня</button>
+    </div>
+
+    <div class="card anim-card delay-3">
+      <div class="row-between" style="margin-bottom: 6px;">
+        <div class="card-title" style="margin: 0;">Календарь на месяц (30 дней)</div>
+        <span class="sub" id="monthStats"></span>
+      </div>
+      <div class="month-meta">
+        <span id="startDateLabel">Старт: сегодня</span>
+        <span id="monthAvgLabel">Среднее: 0 мл</span>
+      </div>
+      <div class="month-grid" id="monthGrid"></div>
+      <div class="day-summary">
+        <span id="selectedDayLabel">Сегодня</span>
+        <strong id="selectedDayAmount">0 мл</strong>
+      </div>
+    </div>
+
+    <div class="card anim-card delay-4">
+      <div class="card-title">Вес тела (кг)</div>
+      <p class="sub">Общая жидкость = вес × 30 мл · Чистая вода = 48% от всей жидкости</p>
+      <div class="weight-row">
+        <input type="number" id="weightInput" min="20" max="300" step="0.5" placeholder="70" />
+        <button type="button" class="btn-save" id="btnSaveWeight">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var memoryStore = {};
+      function storageGet(key) {
+        try {
+          return window.localStorage.getItem(key);
+        } catch (e) {
+          return Object.prototype.hasOwnProperty.call(memoryStore, key) ? memoryStore[key] : null;
+        }
+      }
+      function storageSet(key, value) {
+        memoryStore[key] = value;
+        try {
+          window.localStorage.setItem(key, value);
+        } catch (e) {}
+      }
+
+      var tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+      var firstName = "";
+      if (tg) {
+        try {
+          tg.ready();
+          tg.expand();
+          var tp = tg.themeParams || {};
+          if (tp.bg_color) document.documentElement.style.setProperty("--bg", tp.bg_color);
+          if (tp.secondary_bg_color) document.documentElement.style.setProperty("--card", tp.secondary_bg_color);
+          if (tp.text_color) document.documentElement.style.setProperty("--text", tp.text_color);
+          if (tp.hint_color) document.documentElement.style.setProperty("--hint", tp.hint_color);
+          if (tp.button_color) document.documentElement.style.setProperty("--accent", tp.button_color);
+
+          var u = tg.initDataUnsafe && tg.initDataUnsafe.user;
+          if (u && u.first_name) {
+            firstName = u.first_name;
+            document.getElementById("greeting").textContent = "Привет, " + firstName + "!";
+            document.getElementById("introHeading").textContent = "Привет, " + firstName + "!";
+          }
+        } catch (e) {}
+      }
+
+      var WEIGHT_KEY = "wm_weight_kg";
+      var START_DATE_KEY = "wm_start_date";
+      var INTRO_DONE_KEY = "wm_intro_done";
+
+      function makeDateKey(dateObj) {
+        var y = dateObj.getFullYear();
+        var m = String(dateObj.getMonth() + 1).padStart(2, "0");
+        var d = String(dateObj.getDate()).padStart(2, "0");
+        return y + "-" + m + "-" + d;
+      }
+
+      function parseDateKey(key) {
+        var parts = key.split("-");
+        return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      }
+
+      function getTodayKey() {
+        return makeDateKey(new Date());
+      }
+
+      // Дата первого запуска бота (фиксируется при первом входе)
+      var startDateKey = storageGet(START_DATE_KEY);
+      if (!startDateKey) {
+        startDateKey = getTodayKey();
+        storageSet(START_DATE_KEY, startDateKey);
+      }
+
+      var selectedKey = getTodayKey();
+
+      function getWeight() {
+        var raw = storageGet(WEIGHT_KEY);
+        var val = parseFloat(raw);
+        return !isNaN(val) && val >= 20 && val <= 300 ? val : 70;
+      }
+
+      var currentWeight = getWeight();
+      var weightInput = document.getElementById("weightInput");
+      var introWeightInput = document.getElementById("introWeightInput");
+      weightInput.value = currentWeight;
+      introWeightInput.value = currentWeight;
+
+      function getWaterForDay(key) {
+        var raw = storageGet("wm_day_" + key);
+        var val = parseInt(raw || "0", 10);
+        return !isNaN(val) && val > 0 ? val : 0;
+      }
+
+      function setWaterForDay(key, ml) {
+        var safe = Math.max(0, Math.round(ml));
+        storageSet("wm_day_" + key, String(safe));
+      }
+
+      function calculateNorms(kg) {
+        var totalFluid = Math.round(kg * 30);
+        var pureWater = Math.round(totalFluid * 0.48);
+        return { totalFluid: totalFluid, pureWater: pureWater };
+      }
+
+      function haptic(type) {
+        if (tg && tg.HapticFeedback) {
+          try {
+            if (type === "select") tg.HapticFeedback.selectionChanged();
+            else if (type === "success") tg.HapticFeedback.notificationOccurred("success");
+            else tg.HapticFeedback.impactOccurred("light");
+          } catch (e) {}
+        }
+      }
+
+      function triggerBump() {
+        var el = document.getElementById("progressCounter");
+        el.classList.remove("bump");
+        void el.offsetWidth;
+        el.classList.add("bump");
+      }
+
+      function updateIntroPreview() {
+        var raw = parseFloat(String(introWeightInput.value).replace(",", "."));
+        var kg = !isNaN(raw) && raw >= 20 && raw <= 300 ? raw : 70;
+        var norms = calculateNorms(kg);
+        document.getElementById("introTotalPreview").textContent = norms.totalFluid;
+        document.getElementById("introPurePreview").textContent = norms.pureWater;
+      }
+
+      introWeightInput.oninput = updateIntroPreview;
+      updateIntroPreview();
+
+      var introOverlay = document.getElementById("introOverlay");
+      if (storageGet(INTRO_DONE_KEY) === "1") {
+        introOverlay.classList.add("hidden");
+      }
+
+      document.getElementById("btnStartApp").onclick = function () {
+        var raw = parseFloat(String(introWeightInput.value).replace(",", "."));
+        if (!isNaN(raw) && raw >= 20 && raw <= 300) {
+          currentWeight = raw;
+          storageSet(WEIGHT_KEY, String(currentWeight));
+          weightInput.value = currentWeight;
+        }
+        storageSet(INTRO_DONE_KEY, "1");
+        introOverlay.classList.add("hidden");
+        haptic("success");
+        render();
+      };
+
+      document.getElementById("btnOpenIntro").onclick = function () {
+        introWeightInput.value = currentWeight;
+        updateIntroPreview();
+        introOverlay.classList.rem
